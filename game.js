@@ -63,7 +63,7 @@
       theme: { ground: '#8ec9e8', road: '#efe3c6', edge: '#cdb98f', plaza: '#efe3c6', fence: '#2f6f93', ink: '#163f58' },
       deco: ['🐚', '🪸', '🐚'],
       animals: [
-        ['poisson', 'Poissons-clowns', '🐠', 'sea'], ['crabe', 'Crabes', '🦀', 'sand'], ['tortue', 'Tortues', '🐢', 'sea'],
+        ['poisson', 'Poissons', '🐠', 'sea'], ['crabe', 'Crabes', '🦀', 'sand'], ['tortue', 'Tortues', '🐢', 'sea'],
         ['pieuvre', 'Pieuvres', '🐙', 'sea'], ['calmar', 'Calmars', '🦑', 'sea'], ['dauphin', 'Dauphins', '🐬', 'sea'],
         ['requin', 'Requins', '🦈', 'sea'], ['baleine', 'Baleines', '🐳', 'sea'],
       ],
