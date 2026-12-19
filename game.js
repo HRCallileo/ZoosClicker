@@ -59,13 +59,37 @@
     },
     {
       id: 'ocean', name: 'Grand Aquarium', place: 'Grande Barrière de corail', icon: '🌊',
-      costMult: 20736, ticket: 256, growth: 1.19, unlock: 2.5e11,
+      // difficulté adoucie (avant : costMult 20736, growth 1.19, unlock 2.5e11)
+      costMult: 8192, ticket: 256, growth: 1.175, unlock: 1e11,
       theme: { ground: '#8ec9e8', road: '#efe3c6', edge: '#cdb98f', plaza: '#efe3c6', fence: '#2f6f93', ink: '#163f58' },
       deco: ['🐚', '🪸', '🐚'],
       animals: [
         ['poisson', 'Dory', '🐠', 'sea'], ['crabe', 'Crabes', '🦀', 'sand'], ['tortue', 'Tortues', '🐢', 'sea'],
         ['pieuvre', 'Pieuvres', '🐙', 'sea'], ['calmar', 'Calmars', '🦑', 'sea'], ['dauphin', 'Dauphins', '🐬', 'sea'],
         ['requin', 'Requins', '🦈', 'sea'], ['baleine', 'Baleines', '🐳', 'sea'],
+      ],
+    },
+    // Nouveaux mondes : toujours ajoutés à la fin pour garder les sauvegardes existantes
+    {
+      id: 'outback', name: 'Ranch de l\'Outback', place: 'Centre rouge, Australie', icon: '🦘',
+      costMult: 40960, ticket: 1024, growth: 1.18, unlock: 2e13,
+      theme: { ground: '#d9a066', road: '#f3e0bd', edge: '#cfa877', plaza: '#f3e0bd', fence: '#8a4b2a', ink: '#4f2a17' },
+      deco: ['🌳', '🪨', '🌵'],
+      animals: [
+        ['mygale', 'Mygales', '🕷', 'rock'], ['cygne', 'Cygnes noirs', '🦢', 'water'], ['roussette', 'Roussettes', '🦇', 'leaf'],
+        ['dingo', 'Dingos', '🐕', 'sand'], ['koala', 'Koalas', '🐨', 'leaf'], ['chameau', 'Chameaux sauvages', '🐫', 'sand'],
+        ['kangourou', 'Kangourous', '🦘', 'grass'], ['crocodile', 'Crocodiles', '🐊', 'water'],
+      ],
+    },
+    {
+      id: 'prehisto', name: 'Vallée Préhistorique', place: 'Il y a des millions d\'années', icon: '🌋',
+      costMult: 204800, ticket: 4096, growth: 1.185, unlock: 4e15,
+      theme: { ground: '#9cb36b', road: '#e6d5b2', edge: '#c2aa80', plaza: '#e6d5b2', fence: '#6b5a3a', ink: '#3a2f1c' },
+      deco: ['🌋', '🌿', '🪨'],
+      animals: [
+        ['ammonite', 'Ammonites', '🐚', 'sea'], ['dodo', 'Dodos', '🦤', 'grass'], ['smilodon', 'Tigres à dents de sabre', '🐅', 'rock'],
+        ['rhinolaineux', 'Rhinocéros laineux', '🦏', 'snow'], ['mammouth', 'Mammouths', '🦣', 'snow'], ['pterodactyle', 'Ptérodactyles', '🦅', 'rock'],
+        ['diplodocus', 'Diplodocus', '🦕', 'leaf'], ['trex', 'T-Rex', '🦖', 'dirt'],
       ],
     },
   ];
