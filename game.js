@@ -92,6 +92,25 @@
         ['diplodocus', 'Diplodocus', '🦕', 'leaf'], ['trex', 'T-Rex', '🦖', 'dirt'],
       ],
     },
+    // Monde infini : le joueur choisit l'espèce de chaque enclos, sans limite d'enclos.
+    // Ses « animals » sont recalculés à partir de la sauvegarde (voir rebuildInfinite).
+    {
+      id: 'infini', infinite: true, name: 'Le Zoo Infini', place: 'Les animaux du monde entier', icon: '♾',
+      costMult: 819200, ticket: 16384, growth: 1.18, unlock: 8e17,
+      theme: { ground: '#a9cfc0', road: '#f4ead6', edge: '#d6c6a3', plaza: '#f4ead6', fence: '#5e6f9a', ink: '#2e3657' },
+      deco: ['🌈', '🌳', '🌈'],
+      animals: [],
+    },
+  ];
+
+  // Anciennes espèces bonus (retirées du choix) : seulement pour convertir les vieilles sauvegardes
+  // en espèces perso, afin que les enclos déjà construits soient conservés.
+  const LEGACY_EXTRAS = [
+    ['herisson', 'Hérissons', '🦔', 'grass'], ['castor', 'Castors', '🦫', 'water'], ['loutre', 'Loutres', '🦦', 'water'],
+    ['ecureuil', 'Écureuils', '🐿', 'leaf'], ['blaireau', 'Blaireaux', '🦡', 'dirt'], ['oursbrun', 'Ours bruns', '🐻', 'rock'],
+    ['panda', 'Pandas', '🐼', 'leaf'], ['paon', 'Paons', '🦚', 'grass'], ['lama', 'Lamas', '🦙', 'rock'],
+    ['dromadaire', 'Dromadaires', '🐪', 'sand'], ['papillon', 'Papillons', '🦋', 'leaf'], ['homard', 'Homards', '🦞', 'sea'],
+    ['licorne', 'Licornes', '🦄', 'grass'], ['dragon', 'Dragons', '🐉', 'rock'],
   ];
 
   // Prix et attractivité calculés à partir de la position de l'animal et de la difficulté du zoo
@@ -104,6 +123,42 @@
     Z.byId = Object.fromEntries(Z.animals.map(a => [a.id, a]));
   });
   const ZOO = Object.fromEntries(ZOOS.map(Z => [Z.id, Z]));
+  const FINITE = ZOOS.filter(Zd => !Zd.infinite);   // zoos qui donnent un trophée
+  const INF = ZOO.infini;
+
+  // Catalogue du Zoo Infini : toutes les espèces des autres zoos
+  const CATALOG = [];
+  for (const Zd of FINITE) {
+    for (const a of Zd.animals) CATALOG.push({ key: Zd.id + ':' + a.id, name: a.name, emoji: a.emoji, biome: a.biome, size: a.size, group: Zd.name, src: Zd, srcId: a.id });
+  }
+  const LEGACY = Object.fromEntries(LEGACY_EXTRAS.map(([id, n, e, b]) => ['x:' + id, { n, e, b }]));
+  const CAT = Object.fromEntries(CATALOG.map(c => [c.key, c]));
+  const INF_STAR = 2;   // une espèce de ta collection (100/100 ailleurs) attire 2x plus
+  const inCollection = c => !!(c.src && S.zoos[c.src.id] && S.zoos[c.src.id].enc[c.srcId].count >= MAX_ANIMALS);
+
+  // Espèces créées par le joueur dans le Zoo Infini
+  const BIOMES = { grass: 'Prairie', leaf: 'Forêt', dirt: 'Terre', sand: 'Sable', rock: 'Rochers', water: 'Étang', sea: 'Océan', snow: 'Neige', ice: 'Banquise' };
+  const EMOJI_PICKS = [...new Set([...CATALOG.map(c => c.emoji),
+    '🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐯', '🐮', '🐷', '🐸', '🐵', '🦍', '🦧', '🐔', '🐤', '🐦', '🦉', '🐺', '🐗', '🐴',
+    '🐝', '🐛', '🐞', '🐜', '🦗', '🦂', '🐡', '🐟', '🐋', '🐃', '🐂', '🐏', '🐩', '🐈', '🦃', '🕊', '🦝', '🦨', '🐁', '🐀', '🐲',
+    ...LEGACY_EXTRAS.map(x => x[2])])];
+  const NAME_MAX = 24;
+  // Nettoie ce que tape le joueur (ou ce que contient un code importé) : pas de HTML, emoji obligatoire
+  const cleanName = s => String(s || '').replace(/[<>&"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
+  const cleanEmoji = s => {
+    const t = String(s || '').replace(/[<>&"'`\\\s]/g, '');
+    const m = t.match(/\p{Extended_Pictographic}(\uFE0F|\u200D\p{Extended_Pictographic}\uFE0F?|\p{Emoji_Modifier})*/u);
+    return m ? m[0] : '';
+  };
+  function cleanCustom(d) {
+    if (!d || typeof d !== 'object') return null;
+    const n = cleanName(d.n), e = cleanEmoji(d.e), b = BIOMES[d.b] ? d.b : 'grass';
+    return n && e ? { n, e, b } : null;
+  }
+
+  // Prix du n-ième enclos du Zoo Infini (même progression que les autres zoos, sans fin)
+  const infCost = n => 10 * Math.pow(6, n) * INF.costMult;
+  const infBuild = n => (n === 0 ? 0 : infCost(n) * 3);
 
   // Zoo Perso : une vitrine réaliste où l'on expose les espèces complètes (100/100) de tous les zoos
   const PERSO_SLOTS = 8;
@@ -145,6 +200,11 @@
 
   // ================= État & sauvegarde =================
   function defaultZoo(Zd) {
+    if (Zd.infinite) {
+      const up = {};
+      UPGRADES.forEach(u => { up[u.id] = 0; });
+      return { name: Zd.name, money: infCost(0) * 20, total: 0, visitors: 0, clicks: 0, list: [], enc: {}, up };
+    }
     const enc = {};
     Zd.animals.forEach((a, i) => { enc[a.id] = { built: i === 0, count: 0 }; });
     const up = {};
@@ -173,13 +233,46 @@
       name: typeof d.name === 'string' && d.name.trim() ? d.name.slice(0, 30) : base.name,
       money: num(d.money), total: num(d.total), visitors: num(d.visitors), clicks: num(d.clicks),
     };
+    for (const u of UPGRADES) out.up[u.id] = Math.min(u.max, Math.floor(num(d.up && d.up[u.id])));
+    if (Zd.infinite) {
+      // espèce inconnue (sauvegarde modifiée) : remplacée par des lapins pour ne pas perdre l'enclos
+      out.list = (Array.isArray(d.list) ? d.list : []).map(k => (CAT[k] ? k : LEGACY[k] ? { ...LEGACY[k] } : cleanCustom(k) || CATALOG[0].key));
+      out.enc = {};
+      out.list.forEach((_, i) => {
+        const e = d.enc && d.enc['e' + i];
+        out.enc['e' + i] = { built: true, count: Math.min(MAX_ANIMALS, Math.floor(num(e && e.count))) };
+      });
+      return out;
+    }
     for (const id in base.enc) {
       const e = d.enc && d.enc[id];
       if (e) out.enc[id] = { built: !!e.built, count: Math.min(MAX_ANIMALS, Math.floor(num(e.count))) };
     }
     out.enc[Zd.animals[0].id].built = true;
-    for (const u of UPGRADES) out.up[u.id] = Math.min(u.max, Math.floor(num(d.up && d.up[u.id])));
     return out;
+  }
+
+  // Recalcule les enclos du Zoo Infini à partir de la liste d'espèces choisies
+  function rebuildInfinite() {
+    const zs = S.zoos.infini;
+    const list = zs ? zs.list : [];
+    const seen = {};
+    INF.animals = list.map((entry, i) => {
+      // entrée = clé du catalogue ('savane:lion') ou espèce créée par le joueur ({ n, e, b })
+      const custom = typeof entry !== 'string';
+      const c = custom ? { name: entry.n, emoji: entry.e, biome: entry.b, size: 30 } : CAT[entry];
+      const key = custom ? 'c:' + entry.n + entry.e : entry;
+      seen[key] = (seen[key] || 0) + 1;
+      const star = !custom && inCollection(c);
+      const cost = infCost(i);
+      if (!zs.enc['e' + i]) zs.enc['e' + i] = { built: true, count: 0 };
+      return {
+        id: 'e' + i, key, custom, emoji: c.emoji, biome: c.biome, size: c.size, star,
+        name: c.name + (seen[key] > 1 ? ' ' + seen[key] : '') + (star ? ' ★' : ''),
+        cost, appeal: Math.pow(5, i) * (star ? INF_STAR : 1), build: infBuild(i),
+      };
+    });
+    INF.byId = Object.fromEntries(INF.animals.map(a => [a.id, a]));
   }
 
   function applySave(d) {
@@ -206,6 +299,7 @@
       slots: Array.from({ length: PERSO_SLOTS }, (_, i) => (typeof ps[i] === 'string' ? ps[i] : null)),
     };
     S = next;
+    rebuildInfinite();
     setActive(S.active);
   }
 
@@ -247,7 +341,7 @@
   const lvl = (zs, id) => zs.up[id] || 0;
   const ownedZoos = () => ZOOS.filter(Zd => S.zoos[Zd.id]);
   const nextZoo = () => ZOOS.find(Zd => !S.zoos[Zd.id]);
-  const isComplete = (Zd, zs) => Zd.animals.every(a => zs.enc[a.id].count >= MAX_ANIMALS);
+  const isComplete = (Zd, zs) => !Zd.infinite && Zd.animals.every(a => zs.enc[a.id].count >= MAX_ANIMALS);
   const trophies = () => ownedZoos().filter(Zd => isComplete(Zd, S.zoos[Zd.id])).length;
   const renown = () => 1 + RENOWN_PER_ZOO * (ownedZoos().length - 1) + TROPHY_BONUS * trophies();
   const isMaxed = u => lvl(z, u.id) >= u.max;
@@ -273,6 +367,7 @@
   function collection() {
     const out = [];
     for (const Zd of ownedZoos()) {
+      if (Zd.infinite) continue;
       const zs = S.zoos[Zd.id];
       for (const a of Zd.animals) if (zs.enc[a.id].count >= MAX_ANIMALS) out.push({ key: Zd.id + ':' + a.id, Zd, a });
     }
@@ -301,7 +396,8 @@
   }
 
   // ================= Formatage =================
-  const SUF = ['', 'k', 'M', 'Md', 'Bn', 'Bd', 'Tn', 'Td', 'Qn', 'Qd'];
+  // jusqu'à 10^63 (le Zoo Infini monte très haut), au-delà : notation scientifique
+  const SUF = ['', 'k', 'M', 'Md', 'Bn', 'Bd', 'Tn', 'Td', 'Qn', 'Qd', 'Qi', 'Qid', 'Sx', 'Sxd', 'Sp', 'Spd', 'Oc', 'Ocd', 'No', 'Nod', 'Dc', 'Dcd'];
   function fmt(n) {
     if (!Number.isFinite(n)) return '∞';
     if (n < 1000) return String(n < 10 ? Math.round(n * 10) / 10 : Math.floor(n)).replace('.', ',');
@@ -323,7 +419,7 @@
     if (m) return `${m} min ${s} s`;
     return `${s} s`;
   }
-  const stars = k => '★'.repeat(k + 1) + '☆'.repeat(ZOOS.length - k - 1);
+  const stars = Zd => (Zd.infinite ? '♾ Sans fin' : '★'.repeat(Zd.index + 1) + '☆'.repeat(FINITE.length - Zd.index - 1));
 
   // ================= Utilitaires DOM =================
   const $ = id => document.getElementById(id);
@@ -420,6 +516,7 @@
     const h = els.mapScroll.clientHeight;
     const C = w >= 900 ? 5 : 2;
     const ids = Z.animals.map(a => a.id);
+    if (Z.infinite) ids.push('new');   // terrain pour le prochain enclos, toujours à la fin
     const list = [...ids.slice(0, 2), 'snack', ...ids.slice(2, 4), 'shop', ...ids.slice(4)];
     let d = 0;
     while (list.length % C) list.push('deco' + d++);
@@ -499,6 +596,11 @@
         el.className = 'cell lot';
         el.innerHTML = `<div class="sign">Terrain</div><div class="trees">${Z.deco.join(' ')}</div>`;
       }
+    } else if (slot === 'new') {
+      const b = infBuild(Z.animals.length);
+      el.className = 'cell lot next';
+      el.innerHTML = `<div class="sign">Nouvel enclos</div><span class="teaser">＋</span>
+        <span class="price">${b ? fmtMoney(b) + ' €' : 'Gratuit'}</span>`;
     } else if (slot === 'snack' || slot === 'shop') {
       const open = lvl(z, slot) > 0;
       const label = slot === 'snack' ? 'Buvette' : 'Boutique';
@@ -547,7 +649,7 @@
   }
 
   function onCellClick(slot) {
-    if (Z.byId[slot]) openTab('enclos', 'enc-' + slot);
+    if (Z.byId[slot] || slot === 'new') openTab('enclos', 'enc-' + slot);
     else if (slot === 'snack' || slot === 'shop') openTab('upgrades', 'upg-' + slot);
   }
 
@@ -793,9 +895,11 @@
         bar: root.querySelector('.ms i'), buy: root.querySelector('.buy')
       };
       e.buy.addEventListener('click', ev => buyAnimals(a, ev));
+      if (Z.infinite) addInfiniteEdit(root, a);
       els.encList.appendChild(root);
       encEls[a.id] = e;
     }
+    if (Z.infinite) { renderInfiniteBuilder(); return; }
     const next = nextToBuild();
     if (next) {
       const root = document.createElement('div');
@@ -821,6 +925,158 @@
     }
   }
 
+  // Zoo Infini : carte « Nouvel enclos » avec le choix de l'espèce
+  const CUSTOM = '__custom';
+  // Brouillon d'un choix d'espèce : pick = clé du catalogue ou CUSTOM (n/e/b = espèce perso)
+  const newDraft = () => ({ pick: CUSTOM, n: '', e: '🐾', b: 'grass' });
+  const infDraft = newDraft();   // carte « Nouvel enclos » (gardé entre deux affichages)
+  let infEdit = null;            // enclos en cours de modification : { id, i, st }
+
+  const draftEmoji = st => (st.pick === CUSTOM ? st.e : CAT[st.pick].emoji);
+  const draftStar = st => st.pick !== CUSTOM && inCollection(CAT[st.pick]);
+
+  // Liste d'espèces + champs de l'espèce perso, partagés par la construction et la modification
+  function pickerHTML(st, label) {
+    const isCustom = st.pick === CUSTOM;
+    let opts = `<option value="${CUSTOM}"${isCustom ? ' selected' : ''}>✏️ Créer mon espèce…</option>`, group = null;
+    for (const c of CATALOG) {
+      if (c.group !== group) {
+        if (group !== null) opts += '</optgroup>';
+        group = c.group;
+        opts += `<optgroup label="${group}">`;
+      }
+      opts += `<option value="${c.key}"${c.key === st.pick ? ' selected' : ''}>${c.emoji} ${c.name}${inCollection(c) ? ' ★ x' + INF_STAR : ''}</option>`;
+    }
+    opts += '</optgroup>';
+    const biomeOpts = Object.entries(BIOMES).map(([id, l]) =>
+      `<option value="${id}"${id === st.b ? ' selected' : ''}>${l}</option>`).join('');
+    return `<select class="inf-pick" aria-label="${label}">${opts}</select>
+      ${isCustom ? `
+      <div class="inf-custom">
+        <label>Nom<input class="inf-name" maxlength="${NAME_MAX}" placeholder="Ex : Chats roux"></label>
+        <label>Emoji<input class="inf-emoji" maxlength="12" placeholder="🐾"></label>
+        <div class="emoji-grid">${EMOJI_PICKS.map(em => `<button type="button" data-e="${em}">${em}</button>`).join('')}</div>
+        <label>Terrain<select class="inf-biome">${biomeOpts}</select></label>
+      </div>` : ''}`;
+  }
+
+  function bindPicker(root, st) {
+    root.querySelector('.inf-pick').addEventListener('change', ev => { st.pick = ev.target.value; renderEncList(); updateUI(); });
+    if (st.pick !== CUSTOM) return;
+    const ue = root.querySelector('.ue');
+    const nameIn = root.querySelector('.inf-name'), emojiIn = root.querySelector('.inf-emoji');
+    nameIn.value = st.n;
+    emojiIn.value = st.e;
+    const setEmoji = em => {
+      st.e = em;
+      ue.textContent = em;
+      root.querySelectorAll('.emoji-grid button').forEach(x => x.classList.toggle('on', x.dataset.e === em));
+    };
+    setEmoji(st.e);
+    nameIn.addEventListener('input', () => { st.n = nameIn.value; });
+    emojiIn.addEventListener('input', () => { const em = cleanEmoji(emojiIn.value); if (em) setEmoji(em); });
+    root.querySelector('.emoji-grid').addEventListener('click', ev => {
+      const btn = ev.target.closest('button');
+      if (btn) { emojiIn.value = btn.dataset.e; setEmoji(btn.dataset.e); }
+    });
+    root.querySelector('.inf-biome').addEventListener('change', ev => { st.b = ev.target.value; });
+  }
+
+  // Entrée à enregistrer dans la liste, ou null (avec un message) si l'espèce perso est incomplète
+  function draftEntry(st, btn) {
+    if (st.pick !== CUSTOM) return st.pick;
+    const entry = cleanCustom(st);
+    if (!entry) {
+      restartAnim(btn, 'shake');
+      toast(cleanName(st.n) ? 'Choisis un emoji pour ton espèce.' : 'Donne un nom à ton espèce !');
+    }
+    return entry;
+  }
+
+  // Zoo Infini : bouton ✏️ et formulaire de modification sur un enclos déjà construit
+  function addInfiniteEdit(root, a) {
+    const i = +a.id.slice(1);
+    const row = root.querySelector('.card-row');
+    row.insertAdjacentHTML('beforeend', `<button class="edit-btn" title="Modifier cet enclos" aria-label="Modifier cet enclos">✏️</button>`);
+    row.querySelector('.edit-btn').addEventListener('click', () => {
+      if (infEdit && infEdit.id === a.id) infEdit = null;
+      else {
+        const cur = z.list[i];
+        infEdit = { id: a.id, i, st: typeof cur === 'string' ? { ...newDraft(), pick: cur } : { pick: CUSTOM, n: cur.n, e: cur.e, b: cur.b } };
+      }
+      renderEncList();
+      updateUI();
+      if (infEdit) $('enc-' + a.id).scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+    if (!infEdit || infEdit.id !== a.id) return;
+    const st = infEdit.st;
+    root.classList.add('editing');
+    root.querySelector('.ue').textContent = draftEmoji(st);
+    row.insertAdjacentHTML('afterend', `
+      <div class="inf-edit">
+        <div class="ud">Change l'espèce, le nom, l'emoji ou le terrain. Tes ${z.enc[a.id].count} animaux restent dans l'enclos, et c'est gratuit.</div>
+        ${pickerHTML(st, 'Nouvelle espèce de cet enclos')}
+        <div class="edit-actions"><button class="btn ghost cancel">Annuler</button><button class="btn alt save">Enregistrer</button></div>
+      </div>`);
+    bindPicker(root, st);
+    root.querySelector('.cancel').addEventListener('click', () => { infEdit = null; renderEncList(); updateUI(); });
+    root.querySelector('.save').addEventListener('click', ev => {
+      const entry = draftEntry(st, ev.currentTarget);
+      if (!entry) return;
+      z.list[i] = entry;
+      infEdit = null;
+      rebuildInfinite();
+      buildMap();
+      renderEncList();
+      toast(`Enclos modifié : ${Z.animals[i].name} !`);
+      focusCell(a.id);
+      save();
+      updateUI();
+    });
+  }
+
+  function renderInfiniteBuilder() {
+    const n = Z.animals.length;
+    const b = infBuild(n);
+    const st = infDraft;
+    const root = document.createElement('div');
+    root.className = 'card build inf-builder';
+    root.id = 'enc-new';
+    root.innerHTML = `
+      <div class="card-row">
+        <span class="ue">${draftEmoji(st)}</span>
+        <div class="ut"><div class="un">Enclos n°${n + 1} : à toi de choisir</div>
+        ${pickerHTML(st, 'Espèce du nouvel enclos')}
+        <div class="ud">Chacun attire ${fmt(Math.pow(5, n) * (draftStar(st) ? INF_STAR : 1) * 0.1)} visiteur(s)/s.
+          Les espèces ★ de ta collection attirent ${INF_STAR}x plus.</div></div>
+      </div>
+      <button class="btn buy">Construire · ${b ? fmtMoney(b) + ' €' : 'gratuit'}</button>`;
+    bindPicker(root, st);
+    const e = { root, a: { id: 'new', build: b }, kind: 'build', buy: root.querySelector('.buy') };
+    e.buy.addEventListener('click', () => buildInfinite(e));
+    els.encList.appendChild(root);
+    encEls.new = e;
+  }
+
+  function buildInfinite(ui) {
+    const n = Z.animals.length;
+    const b = infBuild(n);
+    const entry = draftEntry(infDraft, ui.buy);
+    if (!entry) return;
+    if (z.money + 1e-9 < b) { restartAnim(ui.buy, 'shake'); return; }
+    z.money -= b;
+    z.list.push(entry);
+    if (infDraft.pick === CUSTOM) infDraft.n = '';
+    rebuildInfinite();
+    const a = Z.animals[n];
+    buildMap();
+    renderEncList();
+    toast(`Nouvel enclos : les ${a.name} t'attendent !`);
+    focusCell(a.id);
+    save();
+    updateUI();
+  }
+
   function buyAnimals(a, e) {
     const ui = encEls[a.id];
     const { k, cost, full } = bulk(a);
@@ -836,8 +1092,12 @@
       if (before < m && z.enc[a.id].count >= m) toast(`${m} ${a.name} ! Leur attractivité double (x2)`);
     }
     if (before < MAX_ANIMALS && z.enc[a.id].count >= MAX_ANIMALS) {
-      toast(`Enclos des ${a.name} complet ! Tu peux l'exposer dans ton Zoo Perso ⭐`);
-      renderPersoList();
+      if (Z.infinite) toast(`Enclos des ${a.name} complet !`);
+      else {
+        toast(`Enclos des ${a.name} complet ! Tu peux l'exposer dans ton Zoo Perso ⭐`);
+        renderPersoList();
+        rebuildInfinite();   // cette espèce devient ★ dans le Zoo Infini
+      }
     }
     renderAnimals(a.id, true);
     if (cells[a.id]) restartAnim(cells[a.id].el, 'bump');
@@ -934,7 +1194,7 @@
           <div class="card mystery"><div class="card-row"><span class="ue">?</span>
           <div class="ut"><div class="un">Destination secrète</div>
           <div class="ud">Ouvre le zoo précédent pour la découvrir…</div>
-          <div class="stars">${stars(Zd.index)}</div></div></div></div>`);
+          <div class="stars">${stars(Zd)}</div></div></div></div>`);
         continue;
       }
       const root = document.createElement('div');
@@ -948,8 +1208,10 @@
           <div class="ut">
             <div class="un">${title}</div>
             <div class="ud">📍 ${Zd.place}</div>
-            <div class="stars" title="Difficulté">${stars(Zd.index)}</div>
-            ${owned ? '<div class="zoo-money"></div><div class="zoo-trophy"></div>' : `<div class="ud">${Zd.animals.map(a => a.emoji).join(' ')}</div>`}
+            <div class="stars" title="Difficulté">${stars(Zd)}</div>
+            ${owned ? '<div class="zoo-money"></div><div class="zoo-trophy"></div>'
+              : Zd.infinite ? `<div class="ud">Choisis toi-même tes animaux parmi ${CATALOG.length} espèces, avec autant d'enclos que tu veux.</div>`
+              : `<div class="ud">${Zd.animals.map(a => a.emoji).join(' ')}</div>`}
           </div>
         </div>
         <button class="btn"></button>`;
@@ -978,10 +1240,14 @@
     if (z.money + 1e-9 < Zd.unlock) { restartAnim(btn, 'shake'); return; }
     z.money -= Zd.unlock;
     S.zoos[Zd.id] = defaultZoo(Zd);
+    rebuildInfinite();
     switchZoo(Zd.id);
     showModal(`<div class="big">${Zd.icon}</div><h2>${Zd.name}</h2>
       <p>📍 ${Zd.place}</p>
-      <p>Les animaux coûtent plus cher ici, mais les billets aussi rapportent plus.</p>
+      ${Zd.infinite
+        ? `<p>Ici, c'est toi qui choisis l'espèce de chaque enclos, et il n'y a pas de limite : construis-en autant que tu veux !</p>
+           <p>Astuce : les espèces ★ déjà complètes dans tes autres zoos attirent ${INF_STAR}x plus de visiteurs.</p>`
+        : `<p>Les animaux coûtent plus cher ici, mais les billets aussi rapportent plus.</p>`}
       <p>Ta renommée grandit : <b>+${Math.round((renown() - 1) * 100)} %</b> de revenus dans tous tes zoos !</p>`);
   }
 
@@ -1124,8 +1390,9 @@
         const zs = S.zoos[id];
         setText(e.money, `${fmtMoney(zs.money)} € · ${fmtMoney(incomePerSec(Zd, zs, Zd === Z))} €/s`);
         const full = Zd.animals.filter(a => zs.enc[a.id].count >= MAX_ANIMALS).length;
-        const done = full === Zd.animals.length;
-        setText(e.trophy, done ? '🏆 Zoo terminé' : `Enclos complets : ${full}/${Zd.animals.length}`);
+        const done = isComplete(Zd, zs);
+        setText(e.trophy, Zd.infinite ? `${Zd.animals.length} enclos · ${full} complet(s) · sans fin`
+          : done ? '🏆 Zoo terminé' : `Enclos complets : ${full}/${Zd.animals.length}`);
         e.trophy.classList.toggle('done', done);
       } else {
         const poor = z.money < Zd.unlock;
@@ -1135,7 +1402,7 @@
     }
     document.querySelector('.tab[data-tab="zoos"]').classList.toggle('dot', canOpen);
     setText(els.renown, ownedZoos().length > 1
-      ? `Renommée : +${Math.round((renown() - 1) * 100)} % de revenus dans tous tes zoos (🏆 ${trophies()}/${ZOOS.length}). Chaque zoo continue de gagner de l'argent même quand tu n'y es pas.`
+      ? `Renommée : +${Math.round((renown() - 1) * 100)} % de revenus dans tous tes zoos (🏆 ${trophies()}/${FINITE.length}). Chaque zoo continue de gagner de l'argent même quand tu n'y es pas.`
       : `Ouvre de nouveaux zoos aux quatre coins du monde. Chaque nouveau zoo est plus difficile, mais augmente ta renommée : +${RENOWN_PER_ZOO * 100} % de revenus partout. Remplis tous les enclos d'un zoo (${MAX_ANIMALS} animaux chacun) pour gagner un trophée 🏆 : +${TROPHY_BONUS * 100} % de plus.`);
   }
 
@@ -1224,6 +1491,7 @@
   $('resetBtn').addEventListener('click', () => {
     if (!confirm('Tout recommencer ? Tous tes zoos seront perdus.')) return;
     S = defaultState();
+    rebuildInfinite();
     setActive('ferme');
     save();
     renderAll();

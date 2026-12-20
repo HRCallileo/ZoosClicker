@@ -16,6 +16,7 @@ Le jeu est fait en HTML/CSS/JS pur : pas de build, pas de serveur, pas de base d
 - Chaque zoo a exactement **8 enclos et 2 bâtiments bonus** (buvette et boutique).
 - **Améliorations** : prix du billet, guichet automatique, buvette, boutique, petit train…
 - **Onglet Zoos** : ouvre de nouveaux zoos, chacun dans son lieu avec ses propres animaux : la Campagne de Léo (Normandie), le Safari de la Savane (Kenya), la Station Banquise (cercle polaire), le Temple de la Jungle (Bornéo), le Grand Aquarium (Grande Barrière de corail), le Ranch de l'Outback (Australie) et la Vallée Préhistorique. Chaque zoo est plus difficile que le précédent, avec des prix plus élevés et une hausse de prix plus forte. Il augmente aussi ta renommée : +50 % de revenus dans tous tes zoos. Les zoos gagnent tous de l'argent en même temps.
+- **Le Zoo Infini ♾** : le dernier monde, sans fin. Tu choisis l'espèce de chaque enclos parmi toutes celles des autres zoos, ou tu crées ta propre espèce (nom, emoji et terrain au choix), et tu construis autant d'enclos que tu veux. Le bouton ✏️ d'un enclos permet de changer son espèce, son nom, son emoji ou son terrain à tout moment, gratuitement et sans perdre les animaux. Les espèces déjà complètes dans tes autres zoos (★) y attirent 2x plus de visiteurs. Ce monde ne donne pas de trophée.
 - **VIP ⭐** : de temps en temps, un VIP apparaît. Clique dessus pour un bonus !
 
 ## Sauvegarde

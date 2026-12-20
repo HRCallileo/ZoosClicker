@@ -528,7 +528,37 @@ body:not(.perso) .walker { box-shadow: 0 0 0 2px rgba(255, 255, 255, .85), 0 2px
 .btn.gold { background: linear-gradient(#e9c46a, #c9971c); box-shadow: 0 3px 0 #8f6a10; color: #3a2a05; }
 .perso-card { border: 2px solid #e2c06a; background: linear-gradient(#fffaf0, #fff3d6); }
 .perso-card .ue { background: linear-gradient(#e9c46a, #c9971c); color: #3a2a05; }
-.perso-slot select {
+/* Zoo Infini : modification d'un enclos */
+.edit-btn {
+  flex: none; align-self: flex-start; width: 32px; height: 32px; margin-left: auto; padding: 0;
+  border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: .95rem; cursor: pointer;
+}
+.edit-btn:hover { background: #fff7ee; border-color: var(--accent); }
+.card.editing { border-color: var(--accent); }
+.card.editing .edit-btn { background: var(--accent); border-color: var(--accent); }
+.inf-edit { display: grid; gap: 6px; margin: 8px 0; }
+.edit-actions { display: flex; gap: 6px; }
+.edit-actions .btn { flex: 1; }
+
+/* Zoo Infini : création d'une espèce perso */
+.inf-custom { display: grid; gap: 6px; margin-top: 8px; }
+.inf-custom label { display: grid; gap: 2px; font-size: .78rem; font-weight: 600; color: var(--muted); }
+.inf-custom input {
+  width: 100%; padding: 6px 8px; font: inherit; font-size: .9rem; color: var(--ink);
+  border: 1px solid var(--line); border-radius: 10px; background: #fff;
+}
+.inf-custom input:focus, .inf-builder select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.emoji-grid {
+  display: flex; flex-wrap: wrap; gap: 2px; max-height: 92px; overflow-y: auto;
+  padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: #fff;
+}
+.emoji-grid button {
+  width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none;
+  font-size: 1.1rem; line-height: 30px; cursor: pointer;
+}
+.emoji-grid button:hover { background: rgba(0, 0, 0, .06); }
+.emoji-grid button.on { background: var(--accent); color: #fff; }
+.perso-slot select, .inf-builder select {
   width: 100%; margin-top: 4px; padding: 6px 8px;
   font: inherit; font-size: .9rem; color: var(--ink);
   border: 1px solid var(--line); border-radius: 10px; background: #fff;
